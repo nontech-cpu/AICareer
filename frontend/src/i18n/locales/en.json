@@ -1,0 +1,8 @@
+{
+  "appTitle": "AI Career Platform",
+  "authTitle": "Sign In with Email OTP",
+  "authSubtitle": "Zero-cost email verification. Set your profile details and preferred language for AI evaluation.",
+  "logicBoxTitle": "Explain Your Logic & Architecture (Required)",
+  "logicBoxPlaceholder": "Explain step-by-step how your solution works, why you chose this approach, time/space trade-offs, and how you handled edge cases...",
+  "pasteBlockedWarning": "Copy-paste is disabled in this verification CLI. Please write your own code and explain your logic below."
+}

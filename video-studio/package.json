@@ -1,0 +1,24 @@
+{
+  "name": "ai-career-video-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Data-driven Remotion Warm Ivory animated explainer studio for AI Career",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:landscape": "remotion render src/index.ts SlidingWindow16x9 out/sliding-window-16x9.mp4",
+    "render:vertical": "remotion render src/index.ts SlidingWindow9x16 out/sliding-window-9x16.mp4",
+    "render:all": "npm run render:landscape && npm run render:vertical"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.280",
+    "lucide-react": "^0.475.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.280"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "typescript": "^5.7.2"
+  }
+}

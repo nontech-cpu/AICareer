@@ -1,0 +1,23 @@
+{
+  "appTitle": "AI Career Platform",
+  "authTitle": "Sign In with Email OTP",
+  "authSubtitle": "Free email verification. Choose your preferred language once and use it across the entire platform.",
+  "navDiscovery": "AI Chat",
+  "navRefine": "1–5★ Refine",
+  "navDashboard": "Dashboard",
+  "navPlan": "Plan & Action",
+  "navCli": "Coding CLI",
+  "navPrivacy": "Privacy",
+  "selfReportedBadge": "Self-Reported Baseline • Completed",
+  "selfReportedInfo": "{scoreName} reflects what you claimed in your resume, AI chat discovery, and 1–5★ self-ratings. It shows your starting confidence—not yet verified by tests.",
+  "aiScoreTitle": "theAIScore",
+  "aiScoreBadge": "Verified Real Score",
+  "aiScoreInfo": "theAIScore is your real, evidence-backed score. It starts at 0% for everyone and rises ONLY as you pass practical component tests, explain your logic authentically, and maintain everyday timeline sessions.",
+  "openPlanCta": "Open Plan & Action (3D Timeline) →",
+  "timelineSetupTitle": "Configure Your Action Timeline",
+  "timelineSetupSubtitle": "Choose how many days or months you want for your plan and your daily commitment.",
+  "checkinButton": "Log Today's Session & Advance 3D Timeline",
+  "logicBoxTitle": "Explain Your Logic & Architecture (Required)",
+  "logicBoxPlaceholder": "Explain step-by-step how your solution works, why you chose this approach, time/space trade-offs, and how you handled edge cases...",
+  "pasteBlockedWarning": "Copy-paste is disabled in this verification CLI. Please write your own code and explain your logic below."
+}

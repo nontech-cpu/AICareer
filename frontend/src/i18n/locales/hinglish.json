@@ -1,0 +1,8 @@
+{
+  "appTitle": "AI Career Platform",
+  "authTitle": "Email OTP se Sign In karein",
+  "authSubtitle": "Free email verification. Apna naam, phone aur preferred language select karein.",
+  "logicBoxTitle": "Apna Logic aur Architecture Samjhayein (Zaroori)",
+  "logicBoxPlaceholder": "Hinglish ya apni preferred language mein step-by-step likhein ki aapne ye problem kaise solve ki, ye approach kyun chuni, aur edge cases kaise handle kiye...",
+  "pasteBlockedWarning": "Is verification CLI mein copy-paste blocked hai. Code khud type karein aur neeche apna logic samjhayein."
+}

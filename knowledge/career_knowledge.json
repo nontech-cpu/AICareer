@@ -1,0 +1,186 @@
+{
+  "roles": [
+    {
+      "slug": "software-developer",
+      "title": "Software Developer",
+      "category": "Engineering",
+      "description": "Builds reliable backend/frontend software, APIs, databases, and debugs production issues.",
+      "requires_coding_cli": true,
+      "scoring_weights": {
+        "resume": 0.15,
+        "skills": 0.45,
+        "projects": 0.25,
+        "communication": 0.15
+      }
+    },
+    {
+      "slug": "ai-ml-engineer",
+      "title": "AI / ML Engineer",
+      "category": "AI & Data",
+      "description": "Builds data pipelines, statistical models, ML/LLM systems, and evaluates model performance.",
+      "requires_coding_cli": true,
+      "scoring_weights": {
+        "resume": 0.15,
+        "skills": 0.45,
+        "projects": 0.25,
+        "communication": 0.15
+      }
+    },
+    {
+      "slug": "data-analyst",
+      "title": "Data Analyst",
+      "category": "Analytics",
+      "description": "Transforms raw datasets with SQL and Python into actionable business insights and dashboards.",
+      "requires_coding_cli": true,
+      "scoring_weights": {
+        "resume": 0.15,
+        "skills": 0.40,
+        "projects": 0.25,
+        "communication": 0.20
+      }
+    },
+    {
+      "slug": "digital-marketing-specialist",
+      "title": "Digital Marketing Specialist",
+      "category": "Growth & Marketing",
+      "description": "Plans SEO, content funnels, paid campaigns, ROAS analytics, and stakeholder communication.",
+      "requires_coding_cli": false,
+      "scoring_weights": {
+        "resume": 0.15,
+        "skills": 0.35,
+        "projects": 0.25,
+        "communication": 0.25
+      }
+    },
+    {
+      "slug": "business-product-analyst",
+      "title": "Business / Product Analyst",
+      "category": "Product & Strategy",
+      "description": "Defines product metrics, analyzes user funnels with SQL/spreadsheets, and writes PRDs.",
+      "requires_coding_cli": false,
+      "scoring_weights": {
+        "resume": 0.15,
+        "skills": 0.35,
+        "projects": 0.25,
+        "communication": 0.25
+      }
+    }
+  ],
+  "skills": [
+    {
+      "slug": "python",
+      "name": "Python Programming",
+      "domain": "Coding",
+      "assessment_mode": "CODING_CLI",
+      "description": "Core Python fluency, data structures, clean functions, error handling, and scripting.",
+      "concepts": ["Syntax & Control Flow", "Collections & Dictionaries", "Functions & Recursion", "OOP & Modules", "Error Handling & File I/O"]
+    },
+    {
+      "slug": "dsa",
+      "name": "Data Structures & Algorithms",
+      "domain": "Coding",
+      "assessment_mode": "CODING_CLI",
+      "description": "Problem-solving using arrays, hashing, linked lists, trees, graphs, and complexity analysis.",
+      "concepts": ["Arrays & Sliding Window", "Hashing & Maps", "Linked Lists", "Stacks & Queues", "Trees & Recursion", "Graphs & Traversal", "Dynamic Programming"]
+    },
+    {
+      "slug": "sql",
+      "name": "SQL & Relational Databases",
+      "domain": "Data",
+      "assessment_mode": "CODING_CLI",
+      "description": "Querying, joins, aggregations, window functions, and schema design.",
+      "concepts": ["SELECT & Filtering", "GROUP BY & Aggregations", "JOINs & Subqueries", "Window Functions", "Indexing & Query Tuning"]
+    },
+    {
+      "slug": "apis-backend",
+      "name": "APIs & Backend Engineering",
+      "domain": "Engineering",
+      "assessment_mode": "CODING_CLI",
+      "description": "RESTful API design, validation, auth, state management, and debugging.",
+      "concepts": ["HTTP & REST Semantics", "Input Validation & Error Handling", "Auth & Sessions", "Async Concurrency", "Testing & Debugging"]
+    },
+    {
+      "slug": "ml-fundamentals",
+      "name": "Machine Learning Fundamentals",
+      "domain": "AI & Data",
+      "assessment_mode": "CODING_CLI",
+      "description": "Data preprocessing, train/test validation, supervised/unsupervised modeling, and metrics.",
+      "concepts": ["Data Cleaning & Leakage Prevention", "Regression & Classification", "Cross-Validation & Overfitting", "Evaluation Metrics (F1/AUC)", "LLM Prompting & RAG Basics"]
+    },
+    {
+      "slug": "statistics",
+      "name": "Applied Statistics & Probability",
+      "domain": "AI & Data",
+      "assessment_mode": "CASE_RUBRIC",
+      "description": "Distributions, hypothesis testing, A/B experimentation, and statistical reasoning.",
+      "concepts": ["Descriptive Statistics", "Probability & Bayes", "Hypothesis Testing & p-values", "A/B Test Design", "Correlation vs Causation"]
+    },
+    {
+      "slug": "seo-content-strategy",
+      "name": "SEO & Content Strategy",
+      "domain": "Marketing",
+      "assessment_mode": "CASE_RUBRIC",
+      "description": "Search intent mapping, keyword funnels, on-page structure, and organic growth.",
+      "concepts": ["Search Intent & Keyword Research", "On-Page Optimization", "Content Funnel Mapping", "Technical SEO Basics", "Organic Performance Metrics"]
+    },
+    {
+      "slug": "campaign-analytics",
+      "name": "Campaign Planning & ROAS Analytics",
+      "domain": "Marketing",
+      "assessment_mode": "CASE_RUBRIC",
+      "description": "Paid acquisition funnels, CAC/LTV/ROAS math, attribution, and budget optimization.",
+      "concepts": ["Conversion Funnel Math", "CAC, LTV & ROAS", "Audience Segmentation", "Ad Creative Testing", "Budget Reallocation"]
+    },
+    {
+      "slug": "product-metrics",
+      "name": "Product Metrics & Funnel Thinking",
+      "domain": "Product",
+      "assessment_mode": "CASE_RUBRIC",
+      "description": "North-star metrics, cohort retention, prioritization frameworks, and root-cause analysis.",
+      "concepts": ["North-Star & Guardrail Metrics", "Retention & Churn Cohorts", "Root-Cause Investigation", "Feature Prioritization", "PRD Clarity"]
+    },
+    {
+      "slug": "structured-communication",
+      "name": "Structured Communication & Explanation",
+      "domain": "Communication",
+      "assessment_mode": "CASE_RUBRIC",
+      "description": "Explaining projects, decisions, trade-offs, and outcomes clearly to stakeholders.",
+      "concepts": ["STAR Storytelling", "Clarity & Brevity", "Trade-off Articulation", "Stakeholder Framing"]
+    }
+  ],
+  "role_skill_requirements": [
+    {"role_slug": "software-developer", "skill_slug": "python", "required_level": 4, "importance_weight": 0.25, "is_mandatory": true},
+    {"role_slug": "software-developer", "skill_slug": "dsa", "required_level": 4, "importance_weight": 0.25, "is_mandatory": true},
+    {"role_slug": "software-developer", "skill_slug": "sql", "required_level": 3, "importance_weight": 0.20, "is_mandatory": true},
+    {"role_slug": "software-developer", "skill_slug": "apis-backend", "required_level": 4, "importance_weight": 0.20, "is_mandatory": true},
+    {"role_slug": "software-developer", "skill_slug": "structured-communication", "required_level": 3, "importance_weight": 0.10, "is_mandatory": true},
+
+    {"role_slug": "ai-ml-engineer", "skill_slug": "python", "required_level": 4, "importance_weight": 0.25, "is_mandatory": true},
+    {"role_slug": "ai-ml-engineer", "skill_slug": "statistics", "required_level": 4, "importance_weight": 0.20, "is_mandatory": true},
+    {"role_slug": "ai-ml-engineer", "skill_slug": "ml-fundamentals", "required_level": 4, "importance_weight": 0.30, "is_mandatory": true},
+    {"role_slug": "ai-ml-engineer", "skill_slug": "sql", "required_level": 3, "importance_weight": 0.15, "is_mandatory": false},
+    {"role_slug": "ai-ml-engineer", "skill_slug": "structured-communication", "required_level": 3, "importance_weight": 0.10, "is_mandatory": true},
+
+    {"role_slug": "data-analyst", "skill_slug": "sql", "required_level": 4, "importance_weight": 0.35, "is_mandatory": true},
+    {"role_slug": "data-analyst", "skill_slug": "python", "required_level": 3, "importance_weight": 0.25, "is_mandatory": true},
+    {"role_slug": "data-analyst", "skill_slug": "statistics", "required_level": 4, "importance_weight": 0.25, "is_mandatory": true},
+    {"role_slug": "data-analyst", "skill_slug": "structured-communication", "required_level": 4, "importance_weight": 0.15, "is_mandatory": true},
+
+    {"role_slug": "digital-marketing-specialist", "skill_slug": "seo-content-strategy", "required_level": 4, "importance_weight": 0.35, "is_mandatory": true},
+    {"role_slug": "digital-marketing-specialist", "skill_slug": "campaign-analytics", "required_level": 4, "importance_weight": 0.35, "is_mandatory": true},
+    {"role_slug": "digital-marketing-specialist", "skill_slug": "statistics", "required_level": 3, "importance_weight": 0.15, "is_mandatory": false},
+    {"role_slug": "digital-marketing-specialist", "skill_slug": "structured-communication", "required_level": 4, "importance_weight": 0.15, "is_mandatory": true},
+
+    {"role_slug": "business-product-analyst", "skill_slug": "product-metrics", "required_level": 4, "importance_weight": 0.35, "is_mandatory": true},
+    {"role_slug": "business-product-analyst", "skill_slug": "sql", "required_level": 3, "importance_weight": 0.25, "is_mandatory": true},
+    {"role_slug": "business-product-analyst", "skill_slug": "statistics", "required_level": 3, "importance_weight": 0.20, "is_mandatory": true},
+    {"role_slug": "business-product-analyst", "skill_slug": "structured-communication", "required_level": 4, "importance_weight": 0.20, "is_mandatory": true}
+  ],
+  "skill_prerequisites": [
+    {"skill_slug": "dsa", "prerequisite_slug": "python"},
+    {"skill_slug": "apis-backend", "prerequisite_slug": "python"},
+    {"skill_slug": "ml-fundamentals", "prerequisite_slug": "python"},
+    {"skill_slug": "ml-fundamentals", "prerequisite_slug": "statistics"},
+    {"skill_slug": "campaign-analytics", "prerequisite_slug": "statistics"}
+  ]
+}

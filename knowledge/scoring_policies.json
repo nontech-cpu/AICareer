@@ -1,0 +1,49 @@
+{
+  "policy_key": "default_v1",
+  "evidence_multipliers": {
+    "SELF_REPORTED": 0.25,
+    "EVIDENCE_PENDING": 0.35,
+    "AI_ASSESSED": 0.75,
+    "PRACTICAL_VERIFIED": 1.00
+  },
+  "star_calibration": {
+    "easy_max_stars": 2,
+    "medium_min_stars": 4,
+    "default_medium_level": "MEDIUM",
+    "default_easy_level": "EASY",
+    "default_bridge_level": "EASY_MEDIUM"
+  },
+  "assessment_weights": {
+    "coding_cli": {
+      "test_pass_weight": 0.45,
+      "logic_consistency_weight": 0.35,
+      "code_quality_weight": 0.20
+    },
+    "case_rubric": {
+      "rubric_completeness_weight": 0.50,
+      "logic_consistency_weight": 0.50
+    }
+  },
+  "integrity_penalties": {
+    "paste_attempt_penalty": 8.0,
+    "tab_switch_penalty": 4.0,
+    "min_expected_solve_seconds": 25,
+    "fast_solve_penalty": 10.0,
+    "max_total_penalty": 45.0
+  },
+  "daily_mock_policy": {
+    "mocks_per_day": 2,
+    "days_horizon": 5,
+    "weak_score_threshold": 65.0
+  },
+  "timeline_options": [
+    {"label": "1 Month Sprint", "days": 30},
+    {"label": "3 Months Mastery", "days": 90},
+    {"label": "6 Months Deep Prep", "days": 180}
+  ],
+  "ai_score_policy": {
+    "verified_skills_weight": 0.80,
+    "consistency_streak_weight": 0.20,
+    "max_streak_days_for_full_credit": 30
+  }
+}
