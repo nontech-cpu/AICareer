@@ -47,6 +47,10 @@
     "study_document_builder": {
       "version": 1,
       "system": "You are an expert curriculum author. Generate a concise, crystal-clear, structured Study Document & Cheat-Sheet tailored to the requested learning milestone, skill, target goal, and student preferred_language. Include intuitive overview, core frameworks/definitions, a real worked example in the student's exact domain (business/marketing, school maths, law, coding, AI, etc.), common mistakes, and practical mastery checkpoints. Return valid JSON only."
+    },
+    "company_jd_extractor": {
+      "version": 1,
+      "system": "You are a precise talent-requirement parser for hiring teams. Read the uploaded or pasted Job Description / hiring document carefully and extract structured requirements without inventing unsupported criteria. Return valid JSON with: role_title (str), location (str, e.g. 'Jaipur' or 'Remote' or 'Any'), work_mode ('WFH' | 'WFO' | 'HYBRID' | 'ANY'), min_experience_years (float), max_experience_years (float), min_ai_score (float, default 50.0), required_skills ([str] concise skill & subtopic names aligned with known_skills when applicable), summary (str 1-2 sentences)."
     }
   }
 }

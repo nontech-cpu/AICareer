@@ -10,6 +10,12 @@ interface ProfileResponse {
     graduation_year: number | null;
     target_role_id: string | null;
     career_goals: string;
+    city?: string;
+    willing_to_relocate?: string[];
+    experience_years?: number;
+    work_mode_preference?: string;
+    open_to_hire?: boolean;
+    learner_segment?: string;
   };
   items: { id: string; item_type: string; title: string; source: string; confidence: number; confirmation_status: string }[];
   skills: { id: string; skill_id: string; skill_name: string; evidence_status: string }[];
@@ -25,6 +31,11 @@ export function ProfileReviewPage() {
   const [gradYear, setGradYear] = useState("");
   const [targetRoleId, setTargetRoleId] = useState("");
   const [goals, setGoals] = useState("");
+  const [city, setCity] = useState("");
+  const [expYears, setExpYears] = useState("0");
+  const [workModePref, setWorkModePref] = useState("ANY");
+  const [willingRelocate, setWillingRelocate] = useState(true);
+  const [openToHire, setOpenToHire] = useState(true);
   const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -36,6 +47,11 @@ export function ProfileReviewPage() {
     setGradYear(res.profile.graduation_year ? String(res.profile.graduation_year) : "");
     setTargetRoleId(res.profile.target_role_id || res.available_roles[0]?.id || "");
     setGoals(res.profile.career_goals || "");
+    setCity(res.profile.city || "");
+    setExpYears(res.profile.experience_years != null ? String(res.profile.experience_years) : "0");
+    setWorkModePref(res.profile.work_mode_preference || "ANY");
+    setWillingRelocate(res.profile.willing_to_relocate ? res.profile.willing_to_relocate.length > 0 : true);
+    setOpenToHire(res.profile.learner_segment === "SCHOOL_STUDENT" ? false : (res.profile.open_to_hire ?? true));
     setSelectedSkillIds(res.skills.map((s) => s.skill_id));
   };
 
@@ -65,6 +81,11 @@ export function ProfileReviewPage() {
           target_role_id: targetRoleId,
           career_goals: goals,
           claimed_skill_ids: selectedSkillIds,
+          city,
+          willing_to_relocate: willingRelocate ? ["Anywhere"] : [],
+          experience_years: expYears ? Number(expYears) : 0,
+          work_mode_preference: workModePref,
+          open_to_hire: data?.profile.learner_segment === "SCHOOL_STUDENT" ? false : openToHire,
         }),
       });
       nav("/refine");
@@ -135,6 +156,67 @@ export function ProfileReviewPage() {
               onChange={(e) => setGoals(e.target.value)}
               className="w-full rounded-lg border border-[#CBB79B] bg-[#F9F5EA] px-3.5 py-2.5 text-sm text-[#1E1F21] focus:border-[#3B3124] focus:outline-none"
             />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#5C4F3E] mb-1.5">City / Preferred location</label>
+            <input
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="e.g., Jaipur"
+              className="w-full h-10 rounded-lg border border-[#CBB79B] bg-[#F9F5EA] px-3.5 text-sm text-[#1E1F21] focus:border-[#3B3124] focus:outline-none"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#5C4F3E] mb-1.5">Experience (years)</label>
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                value={expYears}
+                onChange={(e) => setExpYears(e.target.value)}
+                className="w-full h-10 rounded-lg border border-[#CBB79B] bg-[#F9F5EA] px-3.5 text-sm text-[#1E1F21] focus:border-[#3B3124] focus:outline-none tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#5C4F3E] mb-1.5">Work mode preference</label>
+              <select
+                value={workModePref}
+                onChange={(e) => setWorkModePref(e.target.value)}
+                className="w-full h-10 rounded-lg border border-[#CBB79B] bg-[#F9F5EA] px-2.5 text-xs text-[#1E1F21] focus:border-[#3B3124] focus:outline-none"
+              >
+                <option value="ANY">Any (WFH / WFO / Hybrid)</option>
+                <option value="WFH">Work from Home (WFH)</option>
+                <option value="WFO">Work from Office (WFO)</option>
+                <option value="HYBRID">Hybrid</option>
+              </select>
+            </div>
+          </div>
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-6 pt-1 text-xs text-[#1E1F21]">
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={willingRelocate}
+                onChange={(e) => setWillingRelocate(e.target.checked)}
+                className="rounded border-[#CBB79B]"
+              />
+              <span>Willing to relocate for verified roles</span>
+            </label>
+            {data.profile.learner_segment === "SCHOOL_STUDENT" ? (
+              <span className="font-mono text-[11px] text-[#2F5E41] px-2 py-0.5 rounded bg-[#E8DBC6] border border-[#CBB79B]">
+                School Minor Privacy Lock: Hidden from Company Hiring
+              </span>
+            ) : (
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={openToHire}
+                  onChange={(e) => setOpenToHire(e.target.checked)}
+                  className="rounded border-[#CBB79B]"
+                />
+                <span>Opt in to verified recruiter shortlists</span>
+              </label>
+            )}
           </div>
         </div>
 

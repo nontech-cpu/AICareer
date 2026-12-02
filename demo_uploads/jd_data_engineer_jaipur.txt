@@ -1,0 +1,13 @@
+Job Title: Data Engineer
+Location: Jaipur (Work From Office / WFO)
+Experience Required: 1 to 4 years
+Minimum Verified AI Score: 55%
+
+About the Role:
+We are hiring a Data Engineer in Jaipur to build scalable ETL pipelines, optimize relational data warehouses,
+and automate ingestion workflows.
+
+Required Skills & Subtopics:
+- SQL & Relational Databases (Window Functions, Query Optimization, Partitioning)
+- Python Programming (ETL scripts, Error Handling, Collections)
+- ETL Pipelines & Spark (Incremental CDC, Airflow DAGs)

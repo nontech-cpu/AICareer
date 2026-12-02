@@ -18,16 +18,21 @@ from app.core.security import (
     create_refresh_token,
     decode_token,
     generate_numeric_otp,
+    hash_password,
     hash_secret,
     normalize_phone_number,
     utc_now,
     verify_hashed_secret,
+    verify_password,
 )
 from app.db.models import (
     AuditLog,
     CareerPlan,
+    Cohort,
+    CompanyWorkspace,
     ConceptRating,
     DiscoverySession,
+    Institution,
     OTPChallenge,
     RefreshSession,
     StudentProfile,
@@ -40,7 +45,52 @@ from app.db.session import get_db
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-async def _compute_journey_state(db: AsyncSession, user_id: str) -> Dict[str, Any]:
+async def _compute_journey_state(db: AsyncSession, user: User) -> Dict[str, Any]:
+    if user.role == "INSTITUTION_ADMIN" and user.institution_id:
+        inst = (await db.execute(select(Institution).where(Institution.id == user.institution_id))).scalar_one_or_none()
+        inst_type = inst.institution_type if inst else "COLLEGE"
+        portal_route = "/school/dashboard" if inst_type == "SCHOOL" else "/campus/dashboard"
+        return {
+            "onboarding_path": "INSTITUTION",
+            "is_profile_confirmed": True,
+            "discovery_status": "NOT_APPLICABLE",
+            "dynamic_skills_count": 0,
+            "has_coding_skills": False,
+            "ratings_count": 0,
+            "plan_configured": False,
+            "journey_stage": "DASHBOARD",
+            "resume_route": portal_route,
+            "portal_route": portal_route,
+            "institution_id": user.institution_id,
+            "institution_type": inst_type,
+            "institution_name": inst.name if inst else "",
+            "company_id": None,
+            "company_name": "",
+            "learner_segment": user.learner_segment,
+        }
+
+    if user.role == "RECRUITER" and user.company_id:
+        comp = (await db.execute(select(CompanyWorkspace).where(CompanyWorkspace.id == user.company_id))).scalar_one_or_none()
+        return {
+            "onboarding_path": "COMPANY",
+            "is_profile_confirmed": True,
+            "discovery_status": "NOT_APPLICABLE",
+            "dynamic_skills_count": 0,
+            "has_coding_skills": False,
+            "ratings_count": 0,
+            "plan_configured": False,
+            "journey_stage": "DASHBOARD",
+            "resume_route": "/company/dashboard",
+            "portal_route": "/company/dashboard",
+            "institution_id": None,
+            "institution_type": None,
+            "institution_name": "",
+            "company_id": user.company_id,
+            "company_name": comp.name if comp else "",
+            "learner_segment": user.learner_segment,
+        }
+
+    user_id = user.id
     profile = (await db.execute(select(StudentProfile).where(StudentProfile.user_id == user_id))).scalar_one_or_none()
     session = (
         await db.execute(
@@ -78,6 +128,14 @@ async def _compute_journey_state(db: AsyncSession, user_id: str) -> Dict[str, An
         journey_stage = "DASHBOARD"
         resume_route = "/dashboard"
 
+    inst_name = ""
+    inst_type = None
+    if user.institution_id:
+        inst = (await db.execute(select(Institution).where(Institution.id == user.institution_id))).scalar_one_or_none()
+        if inst:
+            inst_name = inst.name
+            inst_type = inst.institution_type
+
     return {
         "onboarding_path": onboarding_path,
         "is_profile_confirmed": profile.is_profile_confirmed if profile else False,
@@ -88,6 +146,58 @@ async def _compute_journey_state(db: AsyncSession, user_id: str) -> Dict[str, An
         "plan_configured": bool(active_plan and active_plan.is_timeline_configured),
         "journey_stage": journey_stage,
         "resume_route": resume_route,
+        "portal_route": resume_route,
+        "institution_id": user.institution_id,
+        "institution_type": inst_type,
+        "institution_name": inst_name,
+        "company_id": None,
+        "company_name": "",
+        "learner_segment": user.learner_segment,
+    }
+
+
+async def _issue_auth_response(
+    db: AsyncSession,
+    user: User,
+    *,
+    is_new_user: bool = False,
+    audit_action: str = "USER_LOGIN",
+) -> Dict[str, Any]:
+    settings = get_settings()
+    now = utc_now()
+    user.last_login_at = now
+    await db.flush()
+
+    refresh_session = RefreshSession(
+        user_id=user.id,
+        token_hash="",
+        expires_at=now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+    )
+    db.add(refresh_session)
+    await db.flush()
+
+    refresh_tok = create_refresh_token(user.id, refresh_session.id)
+    refresh_session.token_hash = hash_secret(refresh_tok)
+    access_tok = create_access_token(user.id, user.role)
+
+    db.add(AuditLog(user_id=user.id, action=audit_action, details_json={"is_new_user": is_new_user, "role": user.role}))
+    await db.commit()
+
+    journey = await _compute_journey_state(db, user)
+    return {
+        "access_token": access_tok,
+        "refresh_token": refresh_tok,
+        "token_type": "bearer",
+        "is_new_user": is_new_user,
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "phone": user.phone_e164,
+            "full_name": user.full_name,
+            "preferred_language": user.preferred_language,
+            "role": user.role,
+            **journey,
+        },
     }
 
 
@@ -101,6 +211,37 @@ class OTPVerifyPayload(BaseModel):
     full_name: Optional[str] = Field(default=None, max_length=200)
     phone: Optional[str] = Field(default=None, max_length=32)
     preferred_language: Optional[str] = Field(default=None, max_length=32)
+
+
+class PasswordLoginPayload(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=4, max_length=128)
+
+
+class InstitutionRegisterPayload(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=128)
+    full_name: str = Field(min_length=2, max_length=200)
+    institution_name: str = Field(min_length=2, max_length=200)
+    institution_type: str = Field(default="COLLEGE", pattern="^(COLLEGE|SCHOOL)$")
+    city: str = Field(default="", max_length=120)
+    campus_hiring_mode: str = Field(
+        default="TPO_ROUTED_HIRING",
+        pattern="^(TPO_ROUTED_HIRING|PRIVATE_ONLY|OPEN_DIRECT_AFTER_GRADUATION)$",
+    )
+
+
+class CompanyRegisterPayload(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=128)
+    full_name: str = Field(min_length=2, max_length=200)
+    company_name: str = Field(min_length=2, max_length=200)
+    city: str = Field(default="", max_length=120)
+    industry: str = Field(default="", max_length=120)
+
+
+class SessionPingPayload(BaseModel):
+    seconds: int = Field(default=30, ge=1, le=300)
 
 
 class RefreshPayload(BaseModel):
@@ -390,38 +531,126 @@ async def verify_otp(
                 await db.flush()
                 db.add(StudentProfile(user_id=user.id))
 
-    await db.flush()
-    refresh_session = RefreshSession(
-        user_id=user.id,
-        token_hash="",
-        expires_at=now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+    return await _issue_auth_response(db, user, is_new_user=is_new_user, audit_action="USER_LOGIN")
+
+
+def _slugify_code(raw: str, prefix: str) -> str:
+    cleaned = "".join(ch if ch.isalnum() else "-" for ch in (raw or "").strip().lower()).strip("-")
+    while "--" in cleaned:
+        cleaned = cleaned.replace("--", "-")
+    base = (cleaned or prefix)[:40]
+    return f"{base}-{generate_numeric_otp(4)}"
+
+
+@router.post("/password/login")
+async def login_with_password(body: PasswordLoginPayload, db: Annotated[AsyncSession, Depends(get_db)]):
+    email_norm = body.email.strip().lower()
+    raw_pw = body.password
+    trimmed_pw = raw_pw.strip()
+    users = (
+        await db.execute(select(User).where(User.email == email_norm, User.is_active == True))  # noqa: E712
+    ).scalars().all()
+    matched = next(
+        (
+            u
+            for u in users
+            if verify_password(raw_pw, u.password_hash)
+            or (trimmed_pw != raw_pw and verify_password(trimmed_pw, u.password_hash))
+        ),
+        None,
     )
-    db.add(refresh_session)
+    if not matched:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+    return await _issue_auth_response(db, matched, is_new_user=False, audit_action="PASSWORD_LOGIN")
+
+
+@router.post("/institution/register")
+async def register_institution(body: InstitutionRegisterPayload, db: Annotated[AsyncSession, Depends(get_db)]):
+    email_norm = body.email.strip().lower()
+    existing = (
+        await db.execute(
+            select(User).where(User.email == email_norm, User.role == "INSTITUTION_ADMIN")
+        )
+    ).scalar_one_or_none()
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An institution admin account already exists for this email. Please sign in.",
+        )
+
+    inst = Institution(
+        name=body.institution_name.strip(),
+        institution_type=body.institution_type.upper(),
+        code=_slugify_code(body.institution_name, body.institution_type.lower()),
+        city=body.city.strip(),
+        official_domain=email_norm.split("@")[-1],
+        campus_hiring_mode="PRIVATE_ONLY" if body.institution_type.upper() == "SCHOOL" else body.campus_hiring_mode,
+        seat_limit=10000,
+    )
+    db.add(inst)
     await db.flush()
 
-    refresh_tok = create_refresh_token(user.id, refresh_session.id)
-    refresh_session.token_hash = hash_secret(refresh_tok)
-    access_tok = create_access_token(user.id, user.role)
+    admin_user = User(
+        email=email_norm,
+        full_name=body.full_name.strip(),
+        preferred_language="en",
+        role="INSTITUTION_ADMIN",
+        password_hash=hash_password(body.password),
+        learner_segment="NONE",
+        institution_id=inst.id,
+    )
+    db.add(admin_user)
+    await db.flush()
+    return await _issue_auth_response(db, admin_user, is_new_user=True, audit_action="INSTITUTION_REGISTERED")
 
-    db.add(AuditLog(user_id=user.id, action="USER_LOGIN", details_json={"is_new_user": is_new_user}))
+
+@router.post("/company/register")
+async def register_company(body: CompanyRegisterPayload, db: Annotated[AsyncSession, Depends(get_db)]):
+    email_norm = body.email.strip().lower()
+    existing = (
+        await db.execute(select(User).where(User.email == email_norm, User.role == "RECRUITER"))
+    ).scalar_one_or_none()
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A company recruiter account already exists for this email. Please sign in.",
+        )
+
+    comp = CompanyWorkspace(
+        name=body.company_name.strip(),
+        code=_slugify_code(body.company_name, "comp"),
+        city=body.city.strip(),
+        industry=body.industry.strip(),
+    )
+    db.add(comp)
+    await db.flush()
+
+    recruiter = User(
+        email=email_norm,
+        full_name=body.full_name.strip(),
+        preferred_language="en",
+        role="RECRUITER",
+        password_hash=hash_password(body.password),
+        learner_segment="NONE",
+        company_id=comp.id,
+    )
+    db.add(recruiter)
+    await db.flush()
+    return await _issue_auth_response(db, recruiter, is_new_user=True, audit_action="COMPANY_REGISTERED")
+
+
+@router.post("/session-ping")
+async def session_ping(
+    body: SessionPingPayload,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    user.total_session_seconds = int(user.total_session_seconds or 0) + int(body.seconds)
     await db.commit()
-
-    journey = await _compute_journey_state(db, user.id)
-    return {
-        "access_token": access_tok,
-        "refresh_token": refresh_tok,
-        "token_type": "bearer",
-        "is_new_user": is_new_user,
-        "user": {
-            "id": user.id,
-            "email": user.email,
-            "phone": user.phone_e164,
-            "full_name": user.full_name,
-            "preferred_language": user.preferred_language,
-            "role": user.role,
-            **journey,
-        },
-    }
+    return {"total_session_seconds": user.total_session_seconds}
 
 
 @router.post("/refresh")
@@ -451,7 +680,7 @@ async def refresh_tokens(body: RefreshPayload, db: Annotated[AsyncSession, Depen
 
 @router.get("/me")
 async def get_me(user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)]):
-    journey = await _compute_journey_state(db, user.id)
+    journey = await _compute_journey_state(db, user)
     return {
         "id": user.id,
         "email": user.email,

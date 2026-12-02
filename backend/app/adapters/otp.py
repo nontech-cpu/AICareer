@@ -66,6 +66,54 @@ class OTPDispatcher:
                 server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
             server.send_message(msg)
 
+    async def send_account_credentials(
+        self,
+        *,
+        to_email: str,
+        full_name: str,
+        temp_password: str,
+        institution_name: str,
+        cohort_label: str,
+    ) -> bool:
+        settings = get_settings()
+        provider = settings.OTP_PROVIDER.lower().strip()
+        if provider == "email_smtp":
+            await asyncio.to_thread(
+                self._send_credentials_smtp, to_email, full_name, temp_password, institution_name, cohort_label
+            )
+            return True
+        logger.info(
+            "[DEV ACCOUNT PROVISION] email=%s institution=%s cohort=%s temp_password=%s",
+            to_email,
+            institution_name,
+            cohort_label,
+            temp_password,
+        )
+        return True
+
+    def _send_credentials_smtp(
+        self, to_email: str, full_name: str, temp_password: str, institution_name: str, cohort_label: str
+    ) -> None:
+        settings = get_settings()
+        msg = EmailMessage()
+        msg["Subject"] = f"{settings.APP_NAME} — Your {institution_name} Account Credentials"
+        msg["From"] = settings.SMTP_FROM_EMAIL
+        msg["To"] = to_email
+        msg.set_content(
+            f"Hello {full_name or to_email},\n\n"
+            f"Your verified learning account has been provisioned by {institution_name} ({cohort_label}).\n"
+            f"Sign in at: {settings.APP_BASE_URL}/auth\n"
+            f"Email: {to_email}\n"
+            f"Temporary Password: {temp_password}\n\n"
+            f"You can also sign in via Email OTP using this address."
+        )
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+            if settings.SMTP_USE_TLS:
+                server.starttls()
+            if settings.SMTP_USERNAME:
+                server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+            server.send_message(msg)
+
     async def _send_twilio_sms(self, to_phone: str, code: str) -> None:
         settings = get_settings()
         url = f"https://api.twilio.com/2010-04-01/Accounts/{settings.TWILIO_ACCOUNT_SID}/Messages.json"

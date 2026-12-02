@@ -34,6 +34,28 @@ def verify_hashed_secret(raw_value: str, expected_hash: str) -> bool:
     return hmac.compare_digest(computed, expected_hash)
 
 
+def hash_password(raw_password: str) -> str:
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", raw_password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+    return f"pbkdf2_sha256${salt}${dk.hex()}"
+
+
+def verify_password(raw_password: str, stored_hash: Optional[str]) -> bool:
+    if not stored_hash or "$" not in stored_hash:
+        return False
+    parts = stored_hash.split("$")
+    if len(parts) != 3 or parts[0] != "pbkdf2_sha256":
+        return False
+    _, salt, expected_hex = parts
+    dk = hashlib.pbkdf2_hmac("sha256", raw_password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+    return hmac.compare_digest(dk.hex(), expected_hex)
+
+
+def generate_temp_password(length: int = 10) -> str:
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789@#!"
+    return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
 def normalize_phone_number(raw_phone: Optional[str], default_region: str = "IN") -> Optional[str]:
     if not raw_phone or not raw_phone.strip():
         return None

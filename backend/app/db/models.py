@@ -37,7 +37,21 @@ class User(Base):
     phone_e164: Mapped[Optional[str]] = mapped_column(String(32), unique=True, nullable=True, index=True)
     full_name: Mapped[str] = mapped_column(String(200), default="")
     preferred_language: Mapped[str] = mapped_column(String(32), default="en")
-    role: Mapped[str] = mapped_column(String(32), default="STUDENT")  # STUDENT | ADMIN
+    role: Mapped[str] = mapped_column(String(32), default="STUDENT")  # STUDENT | INSTITUTION_ADMIN | RECRUITER | ADMIN
+    password_hash: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    learner_segment: Mapped[str] = mapped_column(String(32), default="PERSONAL")  # PERSONAL | COLLEGE_STUDENT | COLLEGE_ALUMNI | SCHOOL_STUDENT
+    institution_id: Mapped[Optional[str]] = mapped_column(
+        ForeignKey("institutions.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    cohort_id: Mapped[Optional[str]] = mapped_column(
+        ForeignKey("cohorts.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    company_id: Mapped[Optional[str]] = mapped_column(
+        ForeignKey("company_workspaces.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    roll_number: Mapped[str] = mapped_column(String(64), default="")
+    last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    total_session_seconds: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
@@ -45,6 +59,95 @@ class User(Base):
     profile: Mapped[Optional["StudentProfile"]] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan"
     )
+
+
+class Institution(Base):
+    __tablename__ = "institutions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String(200))
+    institution_type: Mapped[str] = mapped_column(String(24), default="COLLEGE")  # COLLEGE | SCHOOL
+    code: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    city: Mapped[str] = mapped_column(String(120), default="")
+    official_domain: Mapped[str] = mapped_column(String(120), default="")
+    campus_hiring_mode: Mapped[str] = mapped_column(
+        String(40), default="TPO_ROUTED_HIRING"
+    )  # TPO_ROUTED_HIRING | PRIVATE_ONLY | OPEN_DIRECT_AFTER_GRADUATION
+    seat_limit: Mapped[int] = mapped_column(Integer, default=10000)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Cohort(Base):
+    __tablename__ = "cohorts"
+    __table_args__ = (
+        UniqueConstraint("institution_id", "department_or_stream", "year_or_class", "section", name="uq_inst_cohort"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="CASCADE"), index=True)
+    department_or_stream: Mapped[str] = mapped_column(String(120), default="General")
+    year_or_class: Mapped[str] = mapped_column(String(64), default="General")
+    section: Mapped[str] = mapped_column(String(32), default="A")
+    is_archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class RosterImportBatch(Base):
+    __tablename__ = "roster_import_batches"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="CASCADE"), index=True)
+    uploaded_by_user_id: Mapped[str] = mapped_column(String(36))
+    file_name: Mapped[str] = mapped_column(String(255))
+    total_rows: Mapped[int] = mapped_column(Integer, default=0)
+    created_accounts: Mapped[int] = mapped_column(Integer, default=0)
+    linked_accounts: Mapped[int] = mapped_column(Integer, default=0)
+    failed_rows: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class CompanyWorkspace(Base):
+    __tablename__ = "company_workspaces"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String(200))
+    code: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    city: Mapped[str] = mapped_column(String(120), default="")
+    industry: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class CompanyRequirement(Base):
+    __tablename__ = "company_requirements"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    company_id: Mapped[str] = mapped_column(ForeignKey("company_workspaces.id", ondelete="CASCADE"), index=True)
+    created_by_user_id: Mapped[str] = mapped_column(String(36))
+    raw_jd_text: Mapped[str] = mapped_column(Text, default="")
+    source_file_name: Mapped[str] = mapped_column(String(255), default="pasted_jd.txt")
+    extracted_json: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
+    verified_criteria_json: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
+    is_verified_by_company: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class CampusDriveInvite(Base):
+    __tablename__ = "campus_drive_invites"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    company_id: Mapped[str] = mapped_column(ForeignKey("company_workspaces.id", ondelete="CASCADE"), index=True)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="CASCADE"), index=True)
+    requirement_id: Mapped[Optional[str]] = mapped_column(
+        ForeignKey("company_requirements.id", ondelete="SET NULL"), nullable=True
+    )
+    role_title: Mapped[str] = mapped_column(String(200))
+    min_ai_score: Mapped[float] = mapped_column(Float, default=65.0)
+    eligible_count: Mapped[int] = mapped_column(Integer, default=0)
+    message_to_tpo: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(24), default="PENDING")  # PENDING | APPROVED | DECLINED
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class OTPChallenge(Base):
@@ -177,6 +280,11 @@ class StudentProfile(Base):
     onboarding_stage: Mapped[str] = mapped_column(String(40), default="AUTH_DONE")
     completeness_pct: Mapped[float] = mapped_column(Float, default=0.0)
     is_profile_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+    city: Mapped[str] = mapped_column(String(120), default="")
+    willing_to_relocate: Mapped[List[str]] = mapped_column(JSON, default=list)
+    experience_years: Mapped[float] = mapped_column(Float, default=0.0)
+    work_mode_preference: Mapped[str] = mapped_column(String(24), default="ANY")  # ANY | WFH | WFO | HYBRID
+    open_to_hire: Mapped[bool] = mapped_column(Boolean, default=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
     user: Mapped["User"] = relationship(back_populates="profile")

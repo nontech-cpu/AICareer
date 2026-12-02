@@ -83,3 +83,15 @@ async def require_admin(user: Annotated[User, Depends(get_current_user)]) -> Use
     if user.role != "ADMIN":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
     return user
+
+
+async def require_institution_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
+    if user.role not in {"INSTITUTION_ADMIN", "ADMIN"} or not user.institution_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="College or School Admin access required")
+    return user
+
+
+async def require_recruiter(user: Annotated[User, Depends(get_current_user)]) -> User:
+    if user.role not in {"RECRUITER", "ADMIN"} or not user.company_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Company Recruiter access required")
+    return user

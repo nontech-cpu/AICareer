@@ -40,7 +40,12 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   let res = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  if (res.status === 401 && token) {
+  const isPublicAuth =
+    path.startsWith("/auth/password/") ||
+    path.startsWith("/auth/otp/") ||
+    path.startsWith("/auth/institution/") ||
+    path.startsWith("/auth/company/");
+  if (res.status === 401 && token && !isPublicAuth) {
     const nextToken = await tryRefresh();
     if (nextToken) {
       headers.set("Authorization", `Bearer ${nextToken}`);

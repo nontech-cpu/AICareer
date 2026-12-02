@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api.v1 import admin, assessments, auth, dashboard, onboarding, plan, privacy, profile, refine, resources
+from app.api.v1 import admin, assessments, auth, campus, company, dashboard, onboarding, plan, privacy, profile, refine, resources
 from app.cli.load_knowledge import load_knowledge_into_db
 from app.core.config import get_settings
 from app.db.models import Base
@@ -94,6 +94,29 @@ async def lifespan(_: FastAPI):
             if aa_cols and "cross_exam_turns_json" not in aa_cols:
                 await conn.execute(text("ALTER TABLE assessment_attempts ADD COLUMN cross_exam_turns_json JSON DEFAULT '[]'"))
                 await conn.execute(text("ALTER TABLE assessment_attempts ADD COLUMN verification_stage VARCHAR(32) DEFAULT 'SCENARIO_PENDING'"))
+            user_cols = {c[1] for c in (await conn.execute(text("PRAGMA table_info(users)"))).fetchall()}
+            for col_sql in [
+                ("password_hash", "VARCHAR(255)"),
+                ("learner_segment", "VARCHAR(32) DEFAULT 'PERSONAL'"),
+                ("institution_id", "VARCHAR(36)"),
+                ("cohort_id", "VARCHAR(36)"),
+                ("company_id", "VARCHAR(36)"),
+                ("roll_number", "VARCHAR(64) DEFAULT ''"),
+                ("last_login_at", "DATETIME"),
+                ("total_session_seconds", "INTEGER DEFAULT 0"),
+            ]:
+                if user_cols and col_sql[0] not in user_cols:
+                    await conn.execute(text(f"ALTER TABLE users ADD COLUMN {col_sql[0]} {col_sql[1]}"))
+            sp_cols = {c[1] for c in (await conn.execute(text("PRAGMA table_info(student_profiles)"))).fetchall()}
+            for col_sql in [
+                ("city", "VARCHAR(120) DEFAULT ''"),
+                ("willing_to_relocate", "JSON DEFAULT '[]'"),
+                ("experience_years", "FLOAT DEFAULT 0.0"),
+                ("work_mode_preference", "VARCHAR(24) DEFAULT 'ANY'"),
+                ("open_to_hire", "BOOLEAN DEFAULT 0"),
+            ]:
+                if sp_cols and col_sql[0] not in sp_cols:
+                    await conn.execute(text(f"ALTER TABLE student_profiles ADD COLUMN {col_sql[0]} {col_sql[1]}"))
     async with AsyncSessionLocal() as db:
         knowledge_path = Path(settings.KNOWLEDGE_DIR)
         if knowledge_path.exists():
@@ -124,6 +147,8 @@ def create_app() -> FastAPI:
     app.include_router(resources.router, prefix=prefix)
     app.include_router(privacy.router, prefix=prefix)
     app.include_router(admin.router, prefix=prefix)
+    app.include_router(campus.router, prefix=prefix)
+    app.include_router(company.router, prefix=prefix)
 
     @app.get("/health")
     async def health():

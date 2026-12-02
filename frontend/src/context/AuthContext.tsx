@@ -13,6 +13,13 @@ export interface UserInfo {
   full_name: string;
   preferred_language: string;
   role: string;
+  learner_segment?: string;
+  institution_id?: string | null;
+  institution_type?: "COLLEGE" | "SCHOOL" | null;
+  institution_name?: string;
+  company_id?: string | null;
+  company_name?: string;
+  portal_route?: string;
   onboarding_path?: string;
   is_profile_confirmed?: boolean;
   discovery_status?: string;
@@ -27,7 +34,7 @@ export interface UserInfo {
 interface AuthContextValue {
   user: UserInfo | null;
   loading: boolean;
-  refreshUser: () => Promise<void>;
+  refreshUser: () => Promise<UserInfo | null>;
   logout: () => void;
   t: (key: string, vars?: Record<string, string>) => string;
 }
@@ -35,7 +42,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue>({
   user: null,
   loading: true,
-  refreshUser: async () => {},
+  refreshUser: async () => null,
   logout: () => {},
   t: (k) => k,
 });
@@ -56,19 +63,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const refreshUser = async () => {
+  const refreshUser = async (): Promise<UserInfo | null> => {
     if (!getAccessToken()) {
       setUser(null);
       setLoading(false);
-      return;
+      return null;
     }
     try {
       const me = await apiFetch<UserInfo>("/auth/me");
       setUser(me);
       void loadLocale(me.preferred_language || "en");
+      return me;
     } catch {
       clearTokens();
       setUser(null);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -77,6 +86,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void refreshUser();
   }, []);
+
+  // Track real active study/platform session seconds for College & School analytics
+  useEffect(() => {
+    if (!user || user.role !== "STUDENT") return;
+    const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void apiFetch("/auth/session-ping", {
+        method: "POST",
+        body: JSON.stringify({ seconds: 30 }),
+      }).catch(() => {});
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [user?.id, user?.role]);
 
   const logout = () => {
     clearTokens();

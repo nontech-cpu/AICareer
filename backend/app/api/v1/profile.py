@@ -32,6 +32,19 @@ class ConfirmProfilePayload(BaseModel):
     career_goals: Optional[str] = None
     interests: Optional[List[str]] = None
     claimed_skill_ids: Optional[List[str]] = None
+    city: Optional[str] = None
+    willing_to_relocate: Optional[List[str]] = None
+    experience_years: Optional[float] = None
+    work_mode_preference: Optional[str] = None
+    open_to_hire: Optional[bool] = None
+
+
+class CareerPreferencesPayload(BaseModel):
+    city: Optional[str] = None
+    willing_to_relocate: Optional[List[str]] = None
+    experience_years: Optional[float] = None
+    work_mode_preference: Optional[str] = None
+    open_to_hire: Optional[bool] = None
 
 
 @router.get("")
@@ -65,6 +78,12 @@ async def get_profile(
             "onboarding_path": profile.onboarding_path,
             "onboarding_stage": profile.onboarding_stage,
             "is_profile_confirmed": profile.is_profile_confirmed,
+            "city": profile.city,
+            "willing_to_relocate": profile.willing_to_relocate or [],
+            "experience_years": profile.experience_years,
+            "work_mode_preference": profile.work_mode_preference,
+            "open_to_hire": False if user.learner_segment == "SCHOOL_STUDENT" else profile.open_to_hire,
+            "learner_segment": user.learner_segment,
         },
         "items": [
             {
@@ -194,6 +213,16 @@ async def confirm_profile(
         profile.career_goals = body.career_goals
     if body.interests is not None:
         profile.interests = body.interests
+    if body.city is not None:
+        profile.city = body.city.strip()
+    if body.willing_to_relocate is not None:
+        profile.willing_to_relocate = [c.strip() for c in body.willing_to_relocate if c.strip()]
+    if body.experience_years is not None:
+        profile.experience_years = max(0.0, float(body.experience_years))
+    if body.work_mode_preference is not None and body.work_mode_preference.upper() in {"ANY", "WFH", "WFO", "HYBRID"}:
+        profile.work_mode_preference = body.work_mode_preference.upper()
+    if body.open_to_hire is not None:
+        profile.open_to_hire = False if user.learner_segment == "SCHOOL_STUDENT" else bool(body.open_to_hire)
     profile.is_profile_confirmed = True
     profile.onboarding_stage = "PROFILE_CONFIRMED"
     profile.completeness_pct = 90.0
@@ -237,4 +266,32 @@ async def confirm_profile(
         "snapshot_id": snapshot.id,
         "overall_readiness": snapshot.overall_readiness,
         "plan_id": plan.id,
+    }
+
+
+@router.patch("/career-preferences")
+async def update_career_preferences(
+    body: CareerPreferencesPayload,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    profile = (await db.execute(select(StudentProfile).where(StudentProfile.user_id == user.id))).scalar_one()
+    if body.city is not None:
+        profile.city = body.city.strip()
+    if body.willing_to_relocate is not None:
+        profile.willing_to_relocate = [c.strip() for c in body.willing_to_relocate if c.strip()]
+    if body.experience_years is not None:
+        profile.experience_years = max(0.0, float(body.experience_years))
+    if body.work_mode_preference is not None and body.work_mode_preference.upper() in {"ANY", "WFH", "WFO", "HYBRID"}:
+        profile.work_mode_preference = body.work_mode_preference.upper()
+    if body.open_to_hire is not None:
+        profile.open_to_hire = False if user.learner_segment == "SCHOOL_STUDENT" else bool(body.open_to_hire)
+    await db.commit()
+    return {
+        "city": profile.city,
+        "willing_to_relocate": profile.willing_to_relocate or [],
+        "experience_years": profile.experience_years,
+        "work_mode_preference": profile.work_mode_preference,
+        "open_to_hire": profile.open_to_hire,
+        "learner_segment": user.learner_segment,
     }
