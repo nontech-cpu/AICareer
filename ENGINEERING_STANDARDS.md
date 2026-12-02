@@ -1,7 +1,6 @@
 # Engineering Standards
 
 > Living document. Update when a decision changes, not to record history.
-> Owner: Aarav (system design lead) + Neerav (backend lead)
 
 ---
 
@@ -32,7 +31,21 @@ Every commit must follow this format:
 
 ### Scopes (this project)
 
-`auth` `campus` `company` `student` `plan` `assessment` `sandbox` `llm` `db` `frontend` `infra`
+`auth` `discover` `verify` `score` `plan` `portal` `sandbox` `llm` `db` `frontend` `infra`
+
+| Scope | Covers |
+|---|---|
+| `auth` | OTP, JWT, sessions |
+| `discover` | Onboarding, chat discovery, profile building |
+| `verify` | Skill assessment, cross-exam, anti-cheat |
+| `score` | AI score computation, calibration, snapshots |
+| `plan` | Study plan generation, daily tasks, mock tests |
+| `portal` | College, school, company dashboards |
+| `sandbox` | Code execution engine |
+| `llm` | Prompt management, LLM gateway, provider config |
+| `db` | Models, migrations, session |
+| `frontend` | React components, pages, API client |
+| `infra` | Deployment, env config, CI/CD |
 
 ### Examples
 
@@ -333,7 +346,116 @@ Before opening a PR, verify:
 
 ---
 
-## 7. What We Don't Do
+## 7. Testing Strategy
+
+### What to test
+
+**Test the logic, not the framework.** FastAPI routing works — don't test it. Pydantic validation works — don't test it. Test what your code does with inputs and outputs.
+
+| Layer | What to test | What to skip |
+|---|---|---|
+| Engines | Input → output correctness, edge cases | Internal helper functions |
+| API endpoints | Auth guards, input rejection, response shape | Framework routing |
+| Sandbox | Code execution limits, timeout, bad input | Python interpreter itself |
+| Scoring | Score computation accuracy, edge inputs | DB read/write |
+| LLM calls | Mock at the gateway level, test downstream logic | Actual LLM responses |
+
+### Rules
+
+- **Never mock the DB in integration tests** — use a real SQLite test DB, same schema as prod
+- **Always mock LLM calls** — real API calls in tests are slow, flaky, and cost money. Mock `LLMGateway.generate_json` to return fixture JSON
+- **Test failure paths, not just happy paths** — what happens when LLM returns malformed JSON? When sandbox times out? When DB is unavailable?
+- One test file per engine/router: `test_scoring_engine.py`, `test_sandbox.py`, `test_auth.py`
+- Test names describe the scenario: `test_score_drops_when_cross_exam_fails`, not `test_score_1`
+
+### Minimum coverage before launch
+
+- [ ] Auth — OTP flow, token refresh, invalid token rejection
+- [ ] Sandbox — timeout enforcement, memory limit, no network access
+- [ ] Scoring — claimed vs verified score delta, edge inputs (all zeros, all fives)
+- [ ] Portal — institution scoping (college A cannot see college B's students)
+- [ ] LLM gateway — malformed response handling, timeout handling
+
+### Frontend
+
+- No unit tests on components — visual correctness requires the browser
+- Test API client functions if they transform data before sending
+- E2E tests (Playwright) for the critical path only: sign-in → discovery → score → plan
+
+---
+
+## 8. Environment Setup
+
+### Local dev (first time)
+
+```bash
+# Backend
+cd backend
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+cp ../.env.example ../.env       # then add LLM_API_KEY
+python -m app.cli.load_knowledge
+uvicorn app.main:app --reload --port 8000
+
+# Frontend
+cd frontend
+npm install
+npm run dev                      # runs on :5173
+```
+
+### Environment variables
+
+| `APP_ENV` | Purpose | LLM | OTP | DB |
+|---|---|---|---|---|
+| `development` | Local dev | Optional (fallback mode) | `dev_console` | SQLite |
+| `staging` | Pre-prod on Railway | Required | `email_smtp` | Postgres |
+| `production` | Live | Required | `email_smtp` or `msg91` | Postgres |
+
+### Switching LLM provider to Claude
+
+```env
+LLM_PROVIDER=openai_compatible
+LLM_API_KEY=your-anthropic-key
+LLM_BASE_URL=https://api.anthropic.com/v1
+LLM_FAST_MODEL=claude-haiku-4-5
+LLM_REASONING_MODEL=claude-sonnet-4-5
+```
+
+### Never commit to `.env`
+
+`.env` is in `.gitignore`. All secrets go through Railway environment variables in staging/prod. The only file committed is `.env.example` with placeholder values.
+
+---
+
+## 9. Project Hardening (Pre-Launch)
+
+These must be done before any real users touch the platform. Not optional.
+
+### Critical (blocks launch)
+
+- [ ] **Alembic migrations** — replace `main.py` SQLite PRAGMA hacks with proper Alembic. Baseline current schema. Target Postgres on Railway.
+- [ ] **Sandbox isolation audit** — verify `sandbox.py` uses subprocess with hard memory + CPU limits, no network, no filesystem access outside work dir. If not, fix before launch.
+- [ ] **LLM provider live** — wire Claude API (`claude-sonnet-4-5` reasoning, `claude-haiku-4-5` fast). No real users until AI calls actually work.
+- [ ] **Postgres on Railway** — SQLite is dev-only. Any persistent data needs Postgres before onboarding real users.
+
+### High (fix within first week of users)
+
+- [ ] **API rate limiting** — add `slowapi` middleware. At minimum: 10 OTP requests/hour per IP, 25 LLM calls/month per user (config already has `FREE_MONTHLY_ASSESSMENT_LIMIT`).
+- [ ] **Background job queue** — add ARQ + Redis for LLM-heavy operations (study plan generation, full assessment scoring). Sync HTTP calls will timeout under load.
+- [ ] **Structured logging** — add `structlog`. Every LLM call, every assessment, every score change should be a structured log event with `user_id`, `feature`, `duration_ms`.
+- [ ] **Error tracking** — add Sentry. One line in `main.py`. Catches every unhandled exception in prod with full context.
+
+### Medium (before scaling)
+
+- [ ] **Institution data isolation** — verify at the DB query level that college A cannot access college B's student data. The model has `institution_id` but every query must enforce it.
+- [ ] **LLM cost tracking** — `AIUsageLog` model exists. Wire it so every LLM call records `tokens_in`, `tokens_out`, `model`, `feature`, `user_id`. Without this you're flying blind on cost.
+- [ ] **Postgres connection pooling** — add pgBouncer or use SQLAlchemy pool config. Default pool size won't survive 500+ concurrent users.
+- [ ] **Redis caching** — cache study plan JSON for identical skill profiles. Same profile → same plan 90% of the time. No reason to call the LLM twice.
+
+---
+
+## 10. What We Don't Do
 
 - No `any` in TypeScript
 - No raw SQL strings (use ORM)
