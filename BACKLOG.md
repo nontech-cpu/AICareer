@@ -67,6 +67,10 @@ The typed answer stays in the input box while "Sending…" shows, so it looks li
 "Analyzing your answer…" is a static card with a spinner, and the chat UI overall looks plain compared with modern interactive chats.
 **Action:** Add transitions and live feedback (sent-bubble animation, typing indicator, staged status text, message fade-in, streamed text once replies stream) and a visual design pass on `ChatDiscoveryPage.tsx`.
 
+### DB held open during LLM calls ("database is locked")
+Seen in dev (2026-12-04): a request keeps its DB session and transaction open while awaiting a multi-second LLM call, so concurrent writes (e.g. `/auth/session-ping`) fail with `sqlite3.OperationalError: database is locked` and return 500. On Postgres the same pattern would tie up pool connections under load.
+**Action:** Don't hold a write transaction across LLM calls: read what's needed, call the LLM, then open a short transaction to write. Short-term for SQLite dev: enable WAL mode and a `busy_timeout`.
+
 ---
 
 ## P2 — First Month
