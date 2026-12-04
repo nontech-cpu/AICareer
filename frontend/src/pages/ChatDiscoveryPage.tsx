@@ -132,6 +132,19 @@ export function ChatDiscoveryPage() {
 
   const capturedEntries = Object.entries(collectedState).filter(([k, v]) => !k.startsWith("_") && Boolean(v));
 
+  // State values come from the LLM and can be nested; render readable text instead of raw JSON.
+  const formatValue = (v: unknown): string => {
+    if (v === null || v === undefined) return "";
+    if (Array.isArray(v)) return v.map(formatValue).filter(Boolean).join(", ");
+    if (typeof v === "object") {
+      return Object.entries(v as Record<string, unknown>)
+        .filter(([k, x]) => k !== "confidence" && formatValue(x))
+        .map(([k, x]) => `${k.replace(/_/g, " ")}: ${formatValue(x)}`)
+        .join(" · ");
+    }
+    return String(v);
+  };
+
   return (
     <div className="grid lg:grid-cols-12 gap-6 animate-fade-up">
       {/* Left Rail: Live Discovery Ledger */}
@@ -163,9 +176,15 @@ export function ChatDiscoveryPage() {
               capturedEntries.map(([key, val]) => (
                 <div key={key} className="p-3 rounded-lg bg-[#F9F5EA] border border-[#CBB79B]/50">
                   <div className="text-[11px] font-mono text-[#857561] capitalize">{key.replace(/_/g, " ")}</div>
-                  <div className="text-xs text-[#1E1F21] mt-0.5 break-words">
-                    {Array.isArray(val) ? val.join(", ") : typeof val === "object" ? JSON.stringify(val) : String(val)}
-                  </div>
+                  {Array.isArray(val) && val.some((x) => x && typeof x === "object") ? (
+                    <ul className="text-xs text-[#1E1F21] mt-0.5 break-words list-disc pl-4 space-y-0.5">
+                      {val.map((item, i) => (
+                        <li key={i}>{formatValue(item)}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="text-xs text-[#1E1F21] mt-0.5 break-words">{formatValue(val)}</div>
+                  )}
                 </div>
               ))
             )}

@@ -121,8 +121,10 @@ class DiscoveryEngine:
             "guidance": (
                 "NEVER re-ask facts already saved in collected_state or recent_history. "
                 "NEVER bias undecided users toward coding/data analytics. "
-                "If student asks a fear/scope question (like AI impact on jobs), reassure & explain realistically in 2-3 sentences first, "
-                "then ask ONE sharp contextual question covering the next missing pillar."
+                "collected_state._resume_facts (if present) is the student's parsed resume: treat it as ground truth, "
+                "never claim you cannot see their resume, and never ask for facts it already states. "
+                "Only if latest_student_answer itself asks a worry/scope question, answer it realistically in 2-3 sentences first; "
+                "never invent concerns the student did not raise. Then ask ONE sharp contextual question covering the next missing pillar."
             ),
             "collected_state": clean_prior,
             "pending_questions": pending_questions,
