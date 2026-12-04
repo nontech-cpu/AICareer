@@ -263,11 +263,24 @@ async def upload_resume(
                 )
 
     pending_qs = analysis.get("clarification_questions", [])
+    # Seed chat state with parsed resume so discovery sees it; _merge_preserved_state keeps it across turns.
+    # "_" prefix hides it from the ledger UI (ChatDiscoveryPage) and dashboard; the LLM still receives it.
+    resume_state = {
+        "_resume_facts": {k: analysis.get(k) for k in ("education", "experiences", "projects", "skills")},
+        "education_or_class": [e.get("degree") for e in analysis.get("education", []) if e.get("degree")],
+        "skills_or_subjects": [s.get("slug_or_name") for s in analysis.get("skills", []) if s.get("slug_or_name")],
+        "activities_or_projects": [p.get("title") for p in analysis.get("projects", []) if p.get("title")],
+        "experience": [
+            " @ ".join(x for x in (e.get("role"), e.get("org")) if x)
+            for e in analysis.get("experiences", [])
+            if e.get("role") or e.get("org")
+        ],
+    }
     session = DiscoverySession(
         user_id=user.id,
         mode="RESUME_CLARIFICATION",
         status="IN_PROGRESS",
-        collected_state_json={},
+        collected_state_json=resume_state,
         pending_questions_json=pending_qs,
     )
     db.add(session)
@@ -278,7 +291,7 @@ async def upload_resume(
         user_id=user.id,
         mode="RESUME_CLARIFICATION",
         preferred_language=user.preferred_language,
-        collected_state={},
+        collected_state=resume_state,
         pending_questions=list(pending_qs),
         history=[],
         latest_answer=None,

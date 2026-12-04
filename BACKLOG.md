@@ -55,6 +55,22 @@ If a student submits a one-word or nonsense response to a Feynman cross-exam, th
 `OTP_RATE_LIMIT_PER_HOUR=10` exists in config but nothing enforces it at the HTTP layer. Auth endpoints are open to brute-force and OTP bombing.
 **Action:** Add `slowapi` middleware on `/auth/request-otp` and `/auth/verify-otp`.
 
+### Discovery chat replies are slow
+Measured from `ai_usage_logs` (2026-12-04): `chat_discovery` averages 4.1s per reply (1.7–11.3s), `resume_extract` 4.6s, `dynamic_refinement_builder` 10.7s. Discovery is the first thing a student sees.
+**Action:** Profile one turn end to end. Candidates: stream the reply instead of awaiting full JSON, avoid the sequential model-fallback chain and the extra "deepen" retry call in `discovery_engine.py`, trim the per-turn payload (history + `_resume_facts`).
+
+### Discovery chat input not cleared on send
+The typed answer stays in the input box while "Sending…" shows, so it looks like nothing happened.
+**Action:** On send, clear the input and show the answer as a sent bubble immediately; restore it only if the request fails.
+
+### Discovery chat loading state and visual design feel flat
+"Analyzing your answer…" is a static card with a spinner, and the chat UI overall looks plain compared with modern interactive chats.
+**Action:** Add transitions and live feedback (sent-bubble animation, typing indicator, staged status text, message fade-in, streamed text once replies stream) and a visual design pass on `ChatDiscoveryPage.tsx`.
+
+### DB held open during LLM calls ("database is locked")
+Seen in dev (2026-12-04): a request keeps its DB session and transaction open while awaiting a multi-second LLM call, so concurrent writes (e.g. `/auth/session-ping`) fail with `sqlite3.OperationalError: database is locked` and return 500. On Postgres the same pattern would tie up pool connections under load.
+**Action:** Don't hold a write transaction across LLM calls: read what's needed, call the LLM, then open a short transaction to write. Short-term for SQLite dev: enable WAL mode and a `busy_timeout`.
+
 ---
 
 ## P2 — First Month

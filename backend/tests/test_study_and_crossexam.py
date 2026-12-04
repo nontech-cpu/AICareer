@@ -426,15 +426,17 @@ async def test_llm_timeout_retry_and_fallback_never_resets_captured_state(client
     assert t2.json()["collected_state"]["education_or_class"] == "B.Tech JIET College"
     assert t2.json()["collected_state"]["target_role_title"] == "Website Developer"
 
-    # Turn 3: If BOTH attempts fail -> fallback MUST ask missing pillar (subtopics), NEVER repeat "What are you currently studying?"
+    # Turn 3: If BOTH attempts fail with a key configured -> retryable 503 (no canned fallback that could
+    # end the interview), and nothing captured so far is lost.
     async def always_timeout(self, *args, **kwargs):
         raise httpx.ReadTimeout("")
 
     monkeypatch.setattr(LLMGateway, "_call_gemini", always_timeout)
     t3 = await client.post("/api/v1/onboarding/discovery/turn", headers=headers, json={"answer": "Not sure about web stack"})
-    assert t3.status_code == 200
-    assert "What are you currently studying" not in t3.json()["ai_message"]
-    assert t3.json()["collected_state"]["education_or_class"] == "B.Tech JIET College"
+    assert t3.status_code == 503
+    state = (await client.get("/api/v1/onboarding/state", headers=headers)).json()
+    assert state["session"]["status"] != "COMPLETED"
+    assert state["session"]["collected_state"]["education_or_class"] == "B.Tech JIET College"
 
     monkeypatch.setenv("LLM_API_KEY", "")
     get_settings.cache_clear()
