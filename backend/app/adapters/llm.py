@@ -4,6 +4,7 @@ import time
 from typing import Any, Dict, Optional
 
 import httpx
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +16,13 @@ logger = logging.getLogger("llm_gateway")
 
 class LLMNotConfiguredError(RuntimeError):
     pass
+
+
+class LLMUnavailableError(HTTPException):
+    """Provider failed (timeout/5xx/bad JSON). Surfaces as a retryable 503; nothing is committed for the request."""
+
+    def __init__(self) -> None:
+        super().__init__(status_code=503, detail="The AI is busy right now. Please try again in a few seconds.")
 
 
 def _parse_json_lenient(raw_text: str) -> Dict[str, Any]:
@@ -94,15 +102,10 @@ class LLMGateway:
                 logger.warning("LLM attempt on %s failed (%r); trying fallback/retry if available", attempt_model, exc)
 
         if parsed is None:
-            if settings.ALLOW_STRUCTURED_LOCAL_FALLBACK and settings.APP_ENV != "production":
-                logger.warning(
-                    "All LLM attempts failed (%r); using dev local fallback because ALLOW_STRUCTURED_LOCAL_FALLBACK=true",
-                    last_exc,
-                )
-                return None
-            if last_exc:
-                raise last_exc
-            raise RuntimeError("LLM call failed without exception details")
+            # Local fallback is only for "no key configured". With a key, a provider failure must not be
+            # disguised as canned output (it silently ended discovery interviews), so surface a retryable 503.
+            logger.warning("All LLM attempts failed for %s (%r)", feature, last_exc)
+            raise LLMUnavailableError() from last_exc
 
         latency_ms = int((time.perf_counter() - started) * 1000)
         db.add(
@@ -126,7 +129,7 @@ class LLMGateway:
         async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(
                 url,
-                params={"key": api_key},
+                headers={"x-goog-api-key": api_key},  # header, not ?key=, so the key never lands in error logs
                 json={
                     "systemInstruction": {"parts": [{"text": system_prompt}]},
                     "contents": [{"role": "user", "parts": [{"text": user_text}]}],
